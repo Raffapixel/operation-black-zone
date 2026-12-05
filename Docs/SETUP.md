@@ -11,7 +11,7 @@
 Expect to fix a few compile errors on the first import. Paste the Console errors back and they get fixed in the next iteration.
 
 ## 1. Install
-1. Unity Hub → install **Unity 6 LTS (6000.0.x)** with **Android Build Support** (include OpenJDK + Android SDK & NDK). Add **iOS Build Support** if you will build on a Mac.
+1. Unity Hub → install **Unity 6.3 LTS (6000.3.x)** with **Android Build Support** (include OpenJDK + Android SDK & NDK). Add **iOS Build Support** if you will build on a Mac.
 2. Hub → New project → template **Universal 2D** (URP). Name it `OperationBlackZone`.
 
 ## 2. Import the code

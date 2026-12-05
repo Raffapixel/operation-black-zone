@@ -51,6 +51,7 @@ jobs:
         with:
           targetPlatform: Android
           unityVersion: auto
+          customImage: unityci/editor:ubuntu-6000.3.30f1-android-4
           buildName: OperationBlackZone
           buildMethod: BlackZone.EditorTools.BuildScript.BuildAndroid
           androidExportType: androidPackage

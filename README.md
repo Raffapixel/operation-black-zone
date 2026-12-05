@@ -43,7 +43,7 @@ Os dois últimos comandos pedem o valor sem o mostrar no ecrã. Se a tua conta U
 
 ## Abrir no Unity (PC)
 
-1. Unity Hub → **Add project from disk** → escolhe esta pasta. Usa a versão do `ProjectSettings/ProjectVersion.txt` (6000.0.86f1).
+1. Unity Hub → **Add project from disk** → escolhe esta pasta. Usa a versão do `ProjectSettings/ProjectVersion.txt` (6000.3.30f1).
 2. Menu **Black Zone → Create Prototype Scene** e carrega em Play.
 3. Controlos no PC: WASD, rato para apontar e disparar, Shift para andar em silêncio, R recarregar, G granada, 1–6 trocar de arma, F1 mostrar os sticks táteis.
 4. Menu **Black Zone → Build Android APK** gera `Build/Android/OperationBlackZone.apk` localmente.

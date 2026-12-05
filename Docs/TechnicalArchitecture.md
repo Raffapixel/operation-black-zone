@@ -4,7 +4,7 @@
 
 | Layer | Choice | Why | Rejected alternatives |
 |---|---|---|---|
-| Engine | **Unity 6 LTS (6000.0.x)**, C# | Mature 2D + mobile pipeline, a single codebase for Android and iOS, headless Linux server builds from the same code | Godot (weaker console/mobile ad and IAP ecosystem, fewer netcode options); custom engine (cost) |
+| Engine | **Unity 6.3 LTS (6000.3.x)**, C# | Mature 2D + mobile pipeline, a single codebase for Android and iOS, headless Linux server builds from the same code | Godot (weaker console/mobile ad and IAP ecosystem, fewer netcode options); custom engine (cost) |
 | Rendering | **URP 2D Renderer** (Universal 2D template) | 2D lights for night maps, SRP batcher, per-tier quality assets | Built-in RP (being phased out) |
 | Input | **Input System package** + custom UGUI virtual sticks | Multi-touch, rebinding, gamepad support for free | Legacy Input Manager (still supported in code through `#if`) |
 | Netcode | **Photon Fusion 2 in Dedicated Server mode** (recommended) | Tick-based, server-authoritative, built-in client prediction, **lag-compensated hitbox raycasts** (exactly what hitscan needs), interest management (needed to hide enemies in the fog of war) | **Netcode for GameObjects**: free but no built-in lag compensation or prediction, so we would write them ourselves. **Mirror/FishNet**: viable, FishNet has prediction, but you run more infrastructure yourself |
