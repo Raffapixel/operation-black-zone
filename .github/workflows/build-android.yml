@@ -1,0 +1,75 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'Docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Check Unity license secrets
+        if: env.UNITY_LICENSE == '' || env.UNITY_EMAIL == '' || env.UNITY_PASSWORD == ''
+        run: |
+          echo "::error::Missing secrets UNITY_LICENSE, UNITY_EMAIL and/or UNITY_PASSWORD. See README.md > Configurar a licença Unity."
+          exit 1
+
+      - name: Free disk space (Android builds are large)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+
+      - name: Cache Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Android-
+
+      - name: Build APK
+        uses: game-ci/unity-builder@v4
+        with:
+          targetPlatform: Android
+          unityVersion: auto
+          buildName: OperationBlackZone
+          buildMethod: BlackZone.EditorTools.BuildScript.BuildAndroid
+          androidExportType: androidPackage
+          versioning: None
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OperationBlackZone-apk
+          path: build/Android/*.apk
+          if-no-files-found: error
+
+      - name: Publish release (download link for the phone)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          make_latest: true
+          body: |
+            APK de teste do protótipo (commit ${{ github.sha }}).
+            No telemóvel Android: descarrega o ficheiro .apk abaixo e instala-o (permite "instalar apps desconhecidas" quando o Android pedir).
+          files: build/Android/*.apk
