@@ -37,6 +37,8 @@ namespace BlackZone
             NoiseSystem.Emitted += OnNoise;
             Grenade.Bounced += OnBounce;
             Soldier.AnyDamaged += OnDamaged;
+            Soldier.AnyStunned += OnStunned;
+            Soldier.AnyStatusChanged += OnStatus;
         }
 
         void OnDisable()
@@ -44,9 +46,11 @@ namespace BlackZone
             NoiseSystem.Emitted -= OnNoise;
             Grenade.Bounced -= OnBounce;
             Soldier.AnyDamaged -= OnDamaged;
+            Soldier.AnyStunned -= OnStunned;
+            Soldier.AnyStatusChanged -= OnStatus;
         }
 
-        public void PlayAt(AudioClip clip, Vector2 pos, float volume, float maxDistance, float pitchJitter = 0.05f)
+        public void PlayAt(AudioClip clip, Vector2 pos, float volume, float maxDistance, float pitchJitter = 0.05f, float pitch = 1f)
         {
             if (clip == null) return;
             AudioSource a = pool[next];
@@ -54,9 +58,9 @@ namespace BlackZone
             a.transform.position = new Vector3(pos.x, pos.y, 0f);
             a.clip = clip;
             a.volume = volume;
-            a.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
+            a.pitch = pitch + Random.Range(-pitchJitter, pitchJitter);
             a.minDistance = Mathf.Min(3f, maxDistance * 0.3f);
-            a.maxDistance = maxDistance;
+            a.maxDistance = Mathf.Max(1f, maxDistance);
             a.Play();
         }
 
@@ -79,6 +83,17 @@ namespace BlackZone
                 case NoiseKind.Explosion:
                     PlayAt(ProceduralAudio.Explosion, e.Position, 1f, e.Radius * 1.3f, 0.08f);
                     break;
+                case NoiseKind.Shout:
+                    // Each officer gets a slightly different voice pitch.
+                    float pitch = e.Source != null ? 0.85f + (Mathf.Abs(e.Source.Callsign.GetHashCode()) % 30) / 100f : 1f;
+                    PlayAt(ProceduralAudio.Shout, e.Position, mine ? 0.7f : 0.85f, e.Radius * 1.4f, 0.03f, pitch);
+                    break;
+                case NoiseKind.Door:
+                    PlayAt(ProceduralAudio.DoorMove, e.Position, 0.45f, e.Radius * 1.5f, 0.15f);
+                    break;
+                case NoiseKind.Kick:
+                    PlayAt(ProceduralAudio.Kick, e.Position, 1f, e.Radius * 1.3f, 0.1f);
+                    break;
             }
         }
 
@@ -89,6 +104,16 @@ namespace BlackZone
             if (info.Attacker == null || !info.Attacker.IsLocalPlayer || victim == info.Attacker) return;
             bool killed = victim.Health <= 0f; // AnyDamaged fires before death is applied
             ui.PlayOneShot(killed ? ProceduralAudio.KillConfirm : ProceduralAudio.HitMarker, killed ? 0.7f : 0.5f);
+        }
+
+        void OnStunned(Soldier s, float seconds)
+        {
+            if (s.IsLocalPlayer && seconds > 1f) ui.PlayOneShot(ProceduralAudio.Tinnitus, Mathf.Clamp01(seconds / 5f));
+        }
+
+        void OnStatus(Soldier s, SoldierStatus status, Soldier by)
+        {
+            if (status == SoldierStatus.Restrained) PlayAt(ProceduralAudio.Cuffs, s.Position, 0.6f, 8f, 0.1f);
         }
     }
 }

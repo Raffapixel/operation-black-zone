@@ -10,7 +10,8 @@ namespace BlackZone
     {
         const int PixelsPerCell = 20;
 
-        public static GameObject Build(MapLayout map, Transform parent)
+        /// <param name="extraLockChance">Chance that an ordinary interior door starts locked (varies each mission).</param>
+        public static GameObject Build(MapLayout map, Transform parent, float extraLockChance = 0.2f)
         {
             var root = new GameObject("Map_" + map.Name);
             root.transform.SetParent(parent, false);
@@ -55,6 +56,17 @@ namespace BlackZone
                         csr.sprite = ProceduralArt.Canopy;
                         csr.sharedMaterial = ProceduralArt.SpriteMaterial;
                         csr.sortingOrder = SortOrder.Canopy;
+                        x++;
+                        continue;
+                    }
+
+                    if (MapLayout.IsDoor(c))
+                    {
+                        char left = map.At(x - 1, row), right = map.At(x + 1, row);
+                        bool alongX = (left == '#' || MapLayout.IsDoor(left)) && (right == '#' || MapLayout.IsDoor(right));
+                        bool exterior = row == map.Height - 1 || map.At(x, row + 1) == '.' || map.At(x, row - 1) == '.';
+                        bool locked = c == 'L' || (!exterior && Random.value < extraLockChance);
+                        Door.Create(root.transform, map.CellCenter(x, row), alongX, locked);
                         x++;
                         continue;
                     }

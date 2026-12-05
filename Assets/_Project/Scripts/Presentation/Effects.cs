@@ -65,8 +65,16 @@ namespace BlackZone
             if (s.FirstPellet && s.Shooter != null && s.Shooter.IsLocalPlayer && Rig != null) Rig.Shake(0.12f);
         }
 
-        void OnExplosion(Vector2 pos)
+        void OnExplosion(Vector2 pos, GrenadeType type)
         {
+            if (type == GrenadeType.Smoke) return;
+            if (type == GrenadeType.Flashbang)
+            {
+                Spawn(ProceduralArt.Soft, pos, Vector2.zero, 3f, 14f, 0.35f, new Color(1f, 1f, 0.95f, 1f), SortOrder.ActorEffects, 0f);
+                Spawn(ProceduralArt.Soft, pos, Vector2.zero, 1f, 4f, 0.2f, Color.white, SortOrder.ActorEffects, 0f);
+                if (Rig != null) Rig.Shake(0.35f);
+                return;
+            }
             Spawn(ProceduralArt.Soft, pos, Vector2.zero, 2f, 8f, 0.3f, new Color(1f, 0.65f, 0.25f, 0.95f), SortOrder.ActorEffects, 0f);
             Spawn(ProceduralArt.Soft, pos, Vector2.zero, 1f, 3.5f, 0.15f, new Color(1f, 0.95f, 0.8f, 1f), SortOrder.ActorEffects, 0f);
             for (int i = 0; i < 10; i++)

@@ -20,13 +20,18 @@ namespace BlackZone
             return Mathf.Lerp(ConeRange, AwarenessRange, t);
         }
 
+        /// <summary>Per-person range: includes the operator vision perk.</summary>
+        public static float RangeAt(Soldier viewer, Vector2 dir) =>
+            RangeAt(viewer.Facing, dir) * (viewer != null ? viewer.VisionMultiplier : 1f);
+
         public static bool CanSee(Soldier viewer, Vector2 target, float targetRadius = Soldier.Radius)
         {
+            if (viewer.IsStunned) return false; // flashed
             Vector2 from = viewer.Position;
             Vector2 to = target - from;
             float d = to.magnitude;
             if (d < 0.001f) return true;
-            if (d - targetRadius > RangeAt(viewer.Facing, to / d)) return false;
+            if (d - targetRadius > RangeAt(viewer, to / d)) return false;
             return Physics2D.Linecast(from, target, GameLayers.VisionMask).collider == null;
         }
     }
@@ -101,7 +106,7 @@ namespace BlackZone
                 float d = 0f;
                 if (hasViewer)
                 {
-                    float r = Vision.RangeAt(facing, dir);
+                    float r = Vision.RangeAt(facing, dir) * Viewer.VisionMultiplier;
                     RaycastHit2D hit = Physics2D.Raycast(origin, dir, r, GameLayers.VisionMask);
                     d = hit.collider != null ? Mathf.Min(r, hit.distance + WallBleed) : r;
                 }

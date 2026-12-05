@@ -7,16 +7,15 @@ namespace BlackZone
     /// <summary>
     /// Grid map description. One character = one 1x1 m cell. Row 0 is the TOP of the map.
     /// <code>
-    ///  #  concrete wall      (blocks move / bullets / vision)
-    ///  v  vehicle/container  (blocks move / bullets / vision)
-    ///  t  tree               (blocks move / bullets / vision, round)
-    ///  c  crate              (low cover: blocks move + far bullets, not vision)
-    ///  s  sandbags           (low cover)
-    ///  .  outdoor ground     ,  indoor floor
-    ///  A / B                 team spawn points (indoor floor)
+    ///  #  wall                 v  tall furniture / vehicle (blocks move, bullets, vision)
+    ///  t  tree                 c  table / desk / counter (low cover: blocks move + far bullets, not vision)
+    ///  b  bed / sofa (cover)   s  sandbags (cover)
+    ///  D  door                 L  locked door (police must breach)
+    ///  .  outdoor ground       ,  indoor floor
+    ///  O  officer start        S  possible suspect position
+    ///  H  possible hostage     C  possible civilian
     /// </code>
-    /// Pure data: the same layout feeds the renderer, the colliders, the bot navigator and,
-    /// later, the server.
+    /// Pure data: the same layout feeds the renderer, the colliders, the navigator and the mission.
     /// </summary>
     public sealed class MapLayout
     {
@@ -40,9 +39,10 @@ namespace BlackZone
             x < 0 || row < 0 || x >= Width || row >= Height ? '#' : rows[row][x];
 
         public static bool IsWallLike(char c) => c == '#' || c == 'v' || c == 't';
-        public static bool IsCover(char c) => c == 'c' || c == 's';
+        public static bool IsCover(char c) => c == 'c' || c == 's' || c == 'b';
         public static bool IsBlocking(char c) => IsWallLike(c) || IsCover(c);
-        public static bool IsIndoor(char c) => c == ',' || c == 'A' || c == 'B';
+        public static bool IsDoor(char c) => c == 'D' || c == 'L';
+        public static bool IsIndoor(char c) => c == ',' || c == 'S' || c == 'H' || c == 'C' || IsDoor(c);
 
         public bool IsWalkable(int x, int row) => !IsBlocking(At(x, row));
 
@@ -54,63 +54,57 @@ namespace BlackZone
 
         public Vector2 WorldCenter => new Vector2(Width * 0.5f, Height * 0.5f);
 
-        public List<Vector2> SpawnPoints(Team team)
+        /// <summary>World positions of every cell holding <paramref name="marker"/>.</summary>
+        public List<Vector2> Markers(char marker)
         {
-            char key = team == Team.Vanguard ? 'A' : 'B';
             var list = new List<Vector2>();
             for (int r = 0; r < Height; r++)
                 for (int x = 0; x < Width; x++)
-                    if (rows[r][x] == key) list.Add(CellCenter(x, r));
+                    if (rows[r][x] == marker) list.Add(CellCenter(x, r));
             return list;
         }
 
         /// <summary>
-        /// "Facility Kilo": industrial compound, 60 x 40 m. Generated as a mirrored layout so both
-        /// teams get identical routes (see Docs/GDD.md 10.1). Verified: every walkable cell is
-        /// reachable from both spawns.
+        /// "Edifício Kestrel": residential and office block, 46 x 34 m. Officers start in the street;
+        /// suspects, hostages and civilians are drawn at random from the S / H / C markers each
+        /// mission. Verified by script: every walkable cell is reachable from the street.
         /// </summary>
-        public static MapLayout FacilityKilo() => new MapLayout("Facility Kilo", new[]
+        public static MapLayout Kestrel() => new MapLayout("Edifício Kestrel", new[]
         {
-            "############################################################",
-            "#..........................................................#",
-            "#.#########################..##..#########################.#",
-            "#.......##############................##############.......#",
-            "#.......#,,,,,#,,,,,,#..t..........t..#,,,,,,#,,,,,#.......#",
-            "#...t...#,cc,,#,,,,,,,................,,,,,,,#,,cc,#...t...#",
-            "#.......#,,,,,#,,,,,,,.....t....t.....,,,,,,,#,,,,,#.......#",
-            "#.......#,,,,,,,,,,,,#................#,,,,,,,,,,,,#.......#",
-            "#.......#,,,,,,,,,,,,#.......tt.......#,,,,,,,,,,,,#.......#",
-            "#.....t.#,,,,,#,,cc,,#.t............t.#,,cc,,#,,,,,#.t.....#",
-            "#.......,,,,,,#,,,,,,#................#,,,,,,#,,,,,,.......#",
-            "#.......,,,,,,#,,,,,,#....t......t....#,,,,,,#,,,,,,.......#",
-            "#.......###,,#####,,##................##,,#####,,###.......#",
-            "#..........................................................#",
-            "#..........................................................#",
-            "###,,###.........vvvv...c..........c...vvvv.........###,,###",
-            "#,,,,,,#..c......vvvv..................vvvv......c..#,,,,,,#",
-            "#,A,,,,,..c...............c......c...............c..,,,,,B,#",
-            "#,,,A,,,....................vvvv....................,,,B,,,#",
-            "#,A,,,,#.....s........s.....vvvv.....s........s.....#,,,,B,#",
-            "#,,,,,,#.....s........s.....vvvv.....s........s.....#,,,,,,#",
-            "#,A,A,,,....................vvvv....................,,,B,B,#",
-            "#,,,,,,,..c...............c......c...............c..,,,,,,,#",
-            "#,,,,,,#..c......vvvv..................vvvv......c..#,,,,,,#",
-            "###,,###.........vvvv...c..........c...vvvv.........###,,###",
-            "#..........................................................#",
-            "#..........................................................#",
-            "#.......##,,#####,,###................###,,#####,,##.......#",
-            "#..ss...#,,,,#,,,#,,,#.......ss.......#,,,#,,,#,,,,#...ss..#",
-            "#.......#,,,,,,c,#,,,#................#,,,#,c,,,,,,#.......#",
-            "#.......,,,,,,,,,#,,,,..cc........cc..,,,,#,,,,,,,,,.......#",
-            "#.......,,,,,#,,,#,,,,................,,,,#,,,#,,,,,.......#",
-            "#.......##,,##,,,#,,,#................#,,,#,,,##,,##.......#",
-            "#....ss.#,,,,#,,,,,,,#................#,,,,,,,#,,,,#.ss....#",
-            "#.......#,,,,#,,,,,c,#.....cc..cc.....#,c,,,,,#,,,,#.......#",
-            "#.t.....#,,,,#,,,#,,,#................#,,,#,,,#,,,,#.....t.#",
-            "#.......######,,######................######,,######.......#",
-            "#...........vv................................vv...........#",
-            "#..........................................................#",
-            "############################################################",
+            "##############################################",
+            "#,,,,,,,,,,#vvvvv,,,,#,,#,,,,,,vvv,#,,,,,,,,,#",
+            "#,H,,,,,cc,#,,,,,,,,H#,,#,,,,,,,,,,#,,bb,,,,,#",
+            "#,,S,,,,,,,#,,,S,,,,,#,,#,,,,,,,S,,#,,bb,,,S,#",
+            "#,,,ccc,,,,D,,,,,,,,,L,,D,,ccc,,,,,D,,,,S,,,,#",
+            "#,,,,,,,,,,#,,,,,,cc,#,,#,,,,,,,,,,#,,,,,,,,,#",
+            "#,,,,,,,,S,#,,,,,,,,,#,,#,,,S,,,,,H#,,,,,,ccc#",
+            "#,,,,,,,,,,#,,,,,,,S,#,,#,,,,,,,,,,#,,,,,,,,H#",
+            "#####D################,,################L#####",
+            "#,,,,,,,,,,#,C,,,,,,,#,,#,,,,,,,,,,,,,,,,,,,,#",
+            "#,,,,,,,,S,#,S,,,,,,C#,,#,,,v,,,,v,,,,,,,,S,,#",
+            "#,cc,,,,,,,#,,,cccc,,#,,#,,,v,S,,v,,,,cc,,,,,#",
+            "#,,S,,,,,,,D,,,cccc,,D,,D,,,v,,,,v,,,,cc,,,,,#",
+            "#,,,,,,ccc,#,,,,,,,S,#,,#,,,v,,,,v,,,,,,,,,,,#",
+            "#H,,,,,,,C,#,,,,,,,,,#,,#,,,,,,,,,,,S,,,,,,H,#",
+            "#####D##########D#####,,######D#########D#####",
+            "#,,,,,,,,,cc,,,,,,S,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+            "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,C,,,,cc,,,,,,,,#",
+            "####D#######D#########,,#######D#########D####",
+            "#,bb,,,,#,,,,,,,#,,,,,,,,,,,#,,,,#,,,#,,,,,,H#",
+            "#,bb,S,,#,,,,,cc#,,,,,,,,,SC#,,,,#,bb#,,,,,cc#",
+            "#,,,,,,,#bb,,,,,#,,ccc,,,,,,#,cc,#,bb#,,,,,,,#",
+            "###D#####bb,,,,,#,,,,,,,,,,,#,,,,#,,,#,,,,,,,#",
+            "#,,,,,,,#,,,#D###,,,,,,,,bb,#,,,,D,,,#,bb,S,,#",
+            "#,,,,,cc#,,,,,,,#,C,,,,,,bb,#,,S,#,S,#,bb,,,,#",
+            "#,C,,,,,#,,,S,,H#,,,,,,,,,,,#,H,,#,,,#,,,,,,,#",
+            "#####L################DD#################L####",
+            "#............................................#",
+            "#..............ss............ss..............#",
+            "#.......vvvv.....................vvvv........#",
+            "#.......vvvv........OOOOO........vvvv........#",
+            "#.t........................................t.#",
+            "#............................................#",
+            "##############################################",
         });
     }
 }

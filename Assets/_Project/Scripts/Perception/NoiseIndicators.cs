@@ -18,6 +18,7 @@ namespace BlackZone
         {
             public SpriteRenderer Renderer;
             public float Age, Life, Size;
+            public Color Tint;
             public bool Active;
         }
 
@@ -52,6 +53,7 @@ namespace BlackZone
             p.Age = 0f;
             p.Life = life;
             p.Size = size;
+            p.Tint = e.Source.Team == Team.Civilians ? new Color(1f, 0.8f, 0.25f) : new Color(1f, 0.22f, 0.12f);
             p.Renderer.transform.position = e.Position + Random.insideUnitCircle * Jitter;
             p.Renderer.enabled = true;
         }
@@ -85,7 +87,7 @@ namespace BlackZone
                     continue;
                 }
                 p.Renderer.transform.localScale = Vector3.one * p.Size * (0.4f + 0.8f * k);
-                p.Renderer.color = new Color(1f, 0.22f, 0.12f, (1f - k) * 0.9f);
+                p.Renderer.color = new Color(p.Tint.r, p.Tint.g, p.Tint.b, (1f - k) * 0.9f);
             }
         }
     }

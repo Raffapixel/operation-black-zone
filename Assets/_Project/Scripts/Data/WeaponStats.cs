@@ -2,7 +2,7 @@ using System;
 
 namespace BlackZone
 {
-    public enum WeaponClass { AssaultRifle, SMG, Shotgun, Sniper, LMG, Pistol }
+    public enum WeaponClass { AssaultRifle, SMG, Shotgun, Sniper, LMG, Pistol, Taser }
 
     /// <summary>
     /// Pure data for one weapon. Plain serializable class (no UnityEngine types) so the same
@@ -13,6 +13,7 @@ namespace BlackZone
     {
         public string id = "ar_k7";
         public string displayName = "AR-K7 Ranger";
+        public string description = "";
         public WeaponClass weaponClass = WeaponClass.AssaultRifle;
 
         public float damage = 24f;
@@ -38,8 +39,12 @@ namespace BlackZone
         public float pelletSpread = 0f; // extra fixed cone for shotguns
 
         public float mobility = 0.95f;    // multiplier on base move speed
-        public float noiseRadius = 22f;   // how far the gunshot is heard (metres)
+        public float noiseRadius = 22f;   // how far the shot is heard (metres)
 
+        /// <summary>Non-lethal: seconds of stun applied on hit (taser). Damage is ignored when > 0.</summary>
+        public float stunSeconds = 0f;
+
+        public bool IsNonLethal => stunSeconds > 0f;
         public float FireInterval => 60f / Math.Max(1f, roundsPerMinute);
 
         public float DamageAt(float distance)

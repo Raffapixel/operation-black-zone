@@ -1,79 +1,113 @@
-using UnityEngine;
-
 namespace BlackZone
 {
-    /// <summary>Default fictional weapon roster (GDD section 5.3).</summary>
+    /// <summary>Fictional weapon roster. Primaries, secondaries and the unarmed placeholder.</summary>
     public static class WeaponCatalog
     {
-        public static readonly WeaponStats[] All =
+        public static readonly WeaponStats[] Primaries =
         {
             new WeaponStats
             {
-                id = "ar_k7", displayName = "AR-K7 Ranger", weaponClass = WeaponClass.AssaultRifle,
-                damage = 24, roundsPerMinute = 600, automatic = true, magazineSize = 30, reserveAmmo = 120,
-                reloadTime = 2.1f, range = 16, falloffStart = 10, minDamageMultiplier = 0.65f,
-                baseSpread = 1.5f, spreadPerShot = 0.9f, maxSpread = 7f, spreadRecovery = 14f,
-                movingSpreadMultiplier = 1.7f, mobility = 0.95f, noiseRadius = 22
+                id = "ar_k7", displayName = "AR-K7 Ranger", description = "Espingarda de assalto equilibrada",
+                weaponClass = WeaponClass.AssaultRifle,
+                damage = 26, roundsPerMinute = 650, automatic = true, magazineSize = 30, reserveAmmo = 150,
+                reloadTime = 2.1f, range = 18, falloffStart = 12, minDamageMultiplier = 0.7f,
+                baseSpread = 1.4f, spreadPerShot = 0.8f, maxSpread = 6.5f, spreadRecovery = 14f,
+                movingSpreadMultiplier = 1.6f, mobility = 0.96f, noiseRadius = 22
             },
             new WeaponStats
             {
-                id = "smg_vex9", displayName = "Vex-9", weaponClass = WeaponClass.SMG,
-                damage = 17, roundsPerMinute = 900, automatic = true, magazineSize = 32, reserveAmmo = 128,
-                reloadTime = 1.8f, range = 11, falloffStart = 6, minDamageMultiplier = 0.55f,
-                baseSpread = 2.5f, spreadPerShot = 0.7f, maxSpread = 9f, spreadRecovery = 18f,
-                movingSpreadMultiplier = 1.2f, mobility = 1.05f, noiseRadius = 18
+                id = "smg_vex9", displayName = "Vex-9", description = "Pistola-metralhadora compacta, ideal em interiores",
+                weaponClass = WeaponClass.SMG,
+                damage = 19, roundsPerMinute = 850, automatic = true, magazineSize = 30, reserveAmmo = 150,
+                reloadTime = 1.8f, range = 12, falloffStart = 7, minDamageMultiplier = 0.6f,
+                baseSpread = 2f, spreadPerShot = 0.6f, maxSpread = 8f, spreadRecovery = 18f,
+                movingSpreadMultiplier = 1.2f, mobility = 1.04f, noiseRadius = 18
             },
             new WeaponStats
             {
-                id = "sg_12", displayName = "SG-12 Breacher", weaponClass = WeaponClass.Shotgun,
-                damage = 14, roundsPerMinute = 75, automatic = false, pellets = 8, magazineSize = 6, reserveAmmo = 30,
-                reloadTime = 2.6f, range = 7, falloffStart = 3, minDamageMultiplier = 0.3f,
+                id = "sg_12", displayName = "SG-12 Breacher", description = "Caçadeira de bombeamento, devastadora a curta distância",
+                weaponClass = WeaponClass.Shotgun,
+                damage = 15, roundsPerMinute = 70, automatic = false, pellets = 8, magazineSize = 7, reserveAmmo = 35,
+                reloadTime = 2.6f, range = 8, falloffStart = 3, minDamageMultiplier = 0.3f,
                 baseSpread = 1f, spreadPerShot = 0f, maxSpread = 1f, spreadRecovery = 10f,
-                movingSpreadMultiplier = 1.1f, pelletSpread = 9f, mobility = 1.0f, noiseRadius = 24
+                movingSpreadMultiplier = 1.1f, pelletSpread = 8f, mobility = 1.0f, noiseRadius = 24
             },
             new WeaponStats
             {
-                id = "lr_50", displayName = "LR-50 Warden", weaponClass = WeaponClass.Sniper,
-                damage = 95, roundsPerMinute = 45, automatic = false, magazineSize = 5, reserveAmmo = 20,
-                reloadTime = 2.8f, range = 26, falloffStart = 26, minDamageMultiplier = 1f,
-                baseSpread = 0.2f, spreadPerShot = 6f, maxSpread = 8f, spreadRecovery = 7f,
-                movingSpreadMultiplier = 30f, mobility = 0.85f, noiseRadius = 28
+                id = "dmr_7", displayName = "DMR-7 Warden", description = "Espingarda de precisão semiautomática",
+                weaponClass = WeaponClass.Sniper,
+                damage = 60, roundsPerMinute = 200, automatic = false, magazineSize = 15, reserveAmmo = 60,
+                reloadTime = 2.5f, range = 24, falloffStart = 24, minDamageMultiplier = 1f,
+                baseSpread = 0.3f, spreadPerShot = 2.5f, maxSpread = 7f, spreadRecovery = 9f,
+                movingSpreadMultiplier = 6f, mobility = 0.92f, noiseRadius = 26
             },
             new WeaponStats
             {
-                id = "mg_4", displayName = "MG-4 Bulwark", weaponClass = WeaponClass.LMG,
-                damage = 22, roundsPerMinute = 700, automatic = true, magazineSize = 80, reserveAmmo = 160,
+                id = "mg_4", displayName = "MG-4 Bulwark", description = "Metralhadora ligeira de supressão",
+                weaponClass = WeaponClass.LMG,
+                damage = 23, roundsPerMinute = 700, automatic = true, magazineSize = 80, reserveAmmo = 160,
                 reloadTime = 4.2f, range = 18, falloffStart = 12, minDamageMultiplier = 0.7f,
                 baseSpread = 2f, spreadPerShot = 0.5f, maxSpread = 8f, spreadRecovery = 9f,
-                movingSpreadMultiplier = 2.2f, mobility = 0.82f, noiseRadius = 24
-            },
-            new WeaponStats
-            {
-                id = "p_17", displayName = "P-17", weaponClass = WeaponClass.Pistol,
-                damage = 30, roundsPerMinute = 300, automatic = false, magazineSize = 12, reserveAmmo = 60,
-                reloadTime = 1.3f, range = 12, falloffStart = 7, minDamageMultiplier = 0.6f,
-                baseSpread = 1.2f, spreadPerShot = 1.5f, maxSpread = 6f, spreadRecovery = 16f,
-                movingSpreadMultiplier = 1.3f, mobility = 1.1f, noiseRadius = 16
+                movingSpreadMultiplier = 2.2f, mobility = 0.84f, noiseRadius = 24
             },
         };
 
-        public static WeaponStats Get(WeaponClass c)
+        public static readonly WeaponStats[] Secondaries =
         {
-            foreach (var w in All) if (w.weaponClass == c) return w;
-            return All[0];
+            new WeaponStats
+            {
+                id = "p_17", displayName = "P-17", description = "Pistola de serviço, carregador de 15",
+                weaponClass = WeaponClass.Pistol,
+                damage = 28, roundsPerMinute = 320, automatic = false, magazineSize = 15, reserveAmmo = 60,
+                reloadTime = 1.3f, range = 12, falloffStart = 7, minDamageMultiplier = 0.6f,
+                baseSpread = 1.2f, spreadPerShot = 1.4f, maxSpread = 6f, spreadRecovery = 16f,
+                movingSpreadMultiplier = 1.3f, mobility = 1.08f, noiseRadius = 16
+            },
+            new WeaponStats
+            {
+                id = "r_45", displayName = "R-45 Compact", description = "Pistola pesada, mais dano e menos balas",
+                weaponClass = WeaponClass.Pistol,
+                damage = 40, roundsPerMinute = 240, automatic = false, magazineSize = 8, reserveAmmo = 40,
+                reloadTime = 1.4f, range = 12, falloffStart = 6, minDamageMultiplier = 0.6f,
+                baseSpread = 1.4f, spreadPerShot = 2.2f, maxSpread = 7f, spreadRecovery = 14f,
+                movingSpreadMultiplier = 1.35f, mobility = 1.08f, noiseRadius = 18
+            },
+            new WeaponStats
+            {
+                id = "taser_x2", displayName = "Taser X2", description = "Não letal: atordoa 4 s. Ideal para detenções",
+                weaponClass = WeaponClass.Taser,
+                damage = 0, stunSeconds = 4f, roundsPerMinute = 60, automatic = false, magazineSize = 1, reserveAmmo = 8,
+                reloadTime = 1.6f, range = 6, falloffStart = 6, minDamageMultiplier = 1f,
+                baseSpread = 1.5f, spreadPerShot = 0f, maxSpread = 1.5f, spreadRecovery = 10f,
+                movingSpreadMultiplier = 1.5f, mobility = 1.1f, noiseRadius = 6
+            },
+        };
+
+        /// <summary>Civilians carry this so every soldier always has a weapon object. Never fired.</summary>
+        public static readonly WeaponStats Unarmed = new WeaponStats
+        {
+            id = "unarmed", displayName = "—", weaponClass = WeaponClass.Pistol, damage = 0,
+            magazineSize = 1, reserveAmmo = 0, mobility = 1.0f, noiseRadius = 0
+        };
+
+        public static WeaponStats Primary(WeaponClass c)
+        {
+            foreach (var w in Primaries) if (w.weaponClass == c) return w;
+            return Primaries[0];
         }
 
-        /// <summary>Preferred engagement distance used by bots.</summary>
+        /// <summary>Preferred engagement distance used by AI.</summary>
         public static float PreferredRange(WeaponClass c)
         {
             switch (c)
             {
                 case WeaponClass.Shotgun: return 3.5f;
-                case WeaponClass.SMG: return 6.5f;
-                case WeaponClass.Pistol: return 7f;
-                case WeaponClass.LMG: return 11f;
-                case WeaponClass.Sniper: return 15f;
-                default: return 9.5f;
+                case WeaponClass.Taser: return 4f;
+                case WeaponClass.SMG: return 5.5f;
+                case WeaponClass.Pistol: return 6f;
+                case WeaponClass.LMG: return 9f;
+                case WeaponClass.Sniper: return 12f;
+                default: return 8f;
             }
         }
     }

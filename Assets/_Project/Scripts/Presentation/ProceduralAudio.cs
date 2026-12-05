@@ -17,6 +17,11 @@ namespace BlackZone
         public static AudioClip HitMarker { get; private set; }
         public static AudioClip KillConfirm { get; private set; }
         public static AudioClip Bounce { get; private set; }
+        public static AudioClip Shout { get; private set; }
+        public static AudioClip DoorMove { get; private set; }
+        public static AudioClip Kick { get; private set; }
+        public static AudioClip Tinnitus { get; private set; }
+        public static AudioClip Cuffs { get; private set; }
         static readonly Dictionary<WeaponClass, AudioClip> shots = new Dictionary<WeaponClass, AudioClip>();
         static bool initialized;
 
@@ -44,6 +49,12 @@ namespace BlackZone
             HitMarker = Tone("hit", 0.07f, 1900f, 1700f, 60f, 0.5f);
             KillConfirm = Tone("kill", 0.18f, 1200f, 1800f, 18f, 0.5f);
             Bounce = Click("bounce", 0.05f, 2600f, 21);
+            shots[WeaponClass.Taser] = Buzz("taser", 0.35f, 61);
+            Shout = Voice("shout", 71);
+            DoorMove = Click("door", 0.12f, 320f, 81);
+            Kick = Gunshot("kick", 0.35f, 18f, 0.12f, 1f, 48f, 91);
+            Tinnitus = Tone("tinnitus", 2.6f, 3200f, 3000f, 1.1f, 0.18f);
+            Cuffs = Click("cuffs", 0.18f, 3400f, 101);
         }
 
         static AudioClip Create(string name, float[] data)
@@ -144,6 +155,45 @@ namespace BlackZone
                 float t = (float)i / Rate;
                 phase += 2f * Mathf.PI * Mathf.Lerp(f0, f1, t / len) / Rate;
                 d[i] = Mathf.Sin(phase) * Mathf.Exp(-t * decay) * vol;
+            }
+            return Create(name, d);
+        }
+
+        static AudioClip Buzz(string name, float len, int seed)
+        {
+            int n = (int)(Rate * len);
+            var d = new float[n];
+            var r = new System.Random(seed);
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / Rate;
+                float saw = Mathf.Repeat(t * 120f, 1f) * 2f - 1f;
+                float crackle = r.NextDouble() < 0.08 ? (float)(r.NextDouble() * 2.0 - 1.0) : 0f;
+                d[i] = (saw * 0.35f + crackle * 0.6f) * Mathf.Exp(-t * 4f);
+            }
+            return Create(name, d);
+        }
+
+        /// <summary>Two-syllable barked command: a buzzy glottal source through two moving formants.</summary>
+        static AudioClip Voice(string name, int seed)
+        {
+            int n = (int)(Rate * 0.7f);
+            var d = new float[n];
+            var r = new System.Random(seed);
+            float lp1 = 0f, lp2 = 0f, bp1 = 0f, bp2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / Rate;
+                bool syl2 = t > 0.32f;
+                float st = syl2 ? t - 0.34f : t;
+                float env = st < 0f ? 0f : Mathf.Min(1f, st * 40f) * Mathf.Exp(-st * (syl2 ? 4f : 6f));
+                float f0 = (syl2 ? 150f : 175f) * (1f - st * 0.3f);
+                float src = (Mathf.Repeat(t * f0, 1f) * 2f - 1f) + (float)(r.NextDouble() - 0.5) * 0.2f;
+                float c1 = 2f * Mathf.PI * (syl2 ? 600f : 750f) / Rate, c2 = 2f * Mathf.PI * (syl2 ? 1100f : 1250f) / Rate;
+                // crude resonators (state-variable style)
+                lp1 += c1 * bp1; bp1 += c1 * (src - lp1 - 0.25f * bp1);
+                lp2 += c2 * bp2; bp2 += c2 * (src - lp2 - 0.3f * bp2);
+                d[i] = Mathf.Clamp((bp1 * 0.5f + bp2 * 0.35f) * env * 0.6f, -1f, 1f);
             }
             return Create(name, d);
         }

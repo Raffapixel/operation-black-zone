@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BlackZone
 {
-    public enum NoiseKind { Footstep, Gunshot, Reload, Explosion }
+    public enum NoiseKind { Footstep, Gunshot, Reload, Explosion, Shout, Door, Kick }
 
     public struct NoiseEvent
     {

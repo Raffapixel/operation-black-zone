@@ -38,7 +38,11 @@ namespace BlackZone
         static ContactFilter2D shotFilter;
         static bool filterReady;
 
-        public WeaponController(Soldier owner) { this.owner = owner; }
+        public WeaponController(Soldier owner, WeaponStats stats)
+        {
+            this.owner = owner;
+            Equip(stats);
+        }
 
         public void Equip(WeaponStats stats)
         {
@@ -47,7 +51,10 @@ namespace BlackZone
             State.ReloadStarted += OnReloadStarted;
         }
 
-        void OnReloadStarted() => NoiseSystem.Emit(owner.Position, 5f, owner, NoiseKind.Reload);
+        void OnReloadStarted()
+        {
+            if (owner.Armed) NoiseSystem.Emit(owner.Position, 5f, owner, NoiseKind.Reload);
+        }
 
         public void Tick(float dt, bool moving, bool trigger)
         {
@@ -111,7 +118,11 @@ namespace BlackZone
                 break;
             }
 
-            if (victim != null)
+            if (victim != null && Stats.IsNonLethal)
+            {
+                victim.Stun(Stats.stunSeconds);
+            }
+            else if (victim != null)
             {
                 victim.TakeDamage(new DamageInfo
                 {

@@ -1,43 +1,45 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace BlackZone
 {
     /// <summary>
-    /// Single entry point for the prototype. Put this on one empty GameObject in an empty scene
-    /// and press Play: it builds the map, camera, fog of war, audio, 10 soldiers (you + 4 bot
-    /// allies vs 5 bots), the TDM rules and the HUD, all in code.
+    /// Single entry point. Put this on one empty GameObject in an empty scene and press Play: it
+    /// builds the building, doors, camera, fog of war, audio and menus in code. The menus hand
+    /// over a loadout, and <see cref="MissionDirector"/> runs the operation.
+    /// "Retry" and "Menu" reload the scene so every mission starts clean.
     /// </summary>
     [DefaultExecutionOrder(-1000)]
     public sealed class GameBootstrap : MonoBehaviour
     {
-        [Header("Match")]
-        [SerializeField] string playerCallsign = "You";
-        [SerializeField, Range(5, 100)] int scoreToWin = 30;
-        [SerializeField, Range(1, 15)] float matchMinutes = 5f;
-        [SerializeField, Range(1, 10)] float respawnSeconds = 3f;
+        [Header("Mission")]
+        [SerializeField, Range(3, 14)] int suspects = 8;
+        [SerializeField, Range(0, 9)] int hostages = 4;
+        [SerializeField, Range(0, 7)] int civilians = 3;
+        [SerializeField, Range(0f, 0.6f)] float extraLockedDoors = 0.2f;
 
-        [Header("Bots")]
-        [SerializeField, Range(0f, 1f)] float allySkill = 0.5f;
-        [SerializeField, Range(0f, 1f)] float enemySkillMin = 0.35f;
-        [SerializeField, Range(0f, 1f)] float enemySkillMax = 0.7f;
+        /// <summary>Survives the scene reload: when set, skip the menus and redeploy with it.</summary>
+        static Loadout pendingRetry;
 
-        static readonly string[] AllyNames = { "Sgt. Reyes", "Cpl. Okafor", "Spc. Lindqvist", "Pvt. Tanaka" };
-        static readonly string[] EnemyNames = { "Viper", "Kovac", "Drake", "Moreau", "Sato" };
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { pendingRetry = null; }
 
         MapLayout map;
-        TeamDeathmatchMode mode;
+        GridNavigator nav;
+        MissionDirector director;
         CameraRig rig;
         FogOfWar fog;
-        HUD hud;
+        Menus menus;
+        MissionHUD hud;
         PlayerInputSource input;
-        Soldier player;
-        Soldier spectating;
+        Camera cam;
+        Soldier player, spectating;
+        Loadout lastLoadout;
         bool touchControls;
 
         void Awake()
         {
-            // --- platform
             Application.targetFrameRate = 60;
             QualitySettings.vSyncCount = 0;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
@@ -47,22 +49,22 @@ namespace BlackZone
             Screen.autorotateToLandscapeRight = true;
             Screen.orientation = ScreenOrientation.AutoRotation;
 
-            // --- physics: top-down, rays ignore the collider they start in (shooter's own body)
             Physics2D.gravity = Vector2.zero;
             Physics2D.queriesStartInColliders = false;
             Physics2D.queriesHitTriggers = false;
             Physics2D.IgnoreLayerCollision(GameLayers.Actor, GameLayers.Actor, true); // squadmates don't jam doorways
+            Physics2D.IgnoreLayerCollision(GameLayers.Smoke, GameLayers.Actor, true); // smoke blocks sight, not bodies
 
+            Soldier.SimulationEnabled = false;
+            OfficerAI.SetOrder(OfficerAI.Order.Follow);
             ProceduralArt.Init();
             ProceduralAudio.Init();
 
-            // --- world
-            map = MapLayout.FacilityKilo();
-            MapBuilder.Build(map, transform);
-            var nav = new GridNavigator(map);
+            map = MapLayout.Kestrel();
+            MapBuilder.Build(map, transform, extraLockedDoors);
+            nav = new GridNavigator(map);
 
-            // --- camera, listener, perception & presentation
-            Camera cam = Camera.main;
+            cam = Camera.main;
             if (cam == null)
             {
                 var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -73,6 +75,7 @@ namespace BlackZone
             cam.backgroundColor = new Color(0.02f, 0.024f, 0.028f);
             cam.nearClipPlane = 0.1f;
             cam.farClipPlane = 50f;
+            cam.transform.position = new Vector3(map.WorldCenter.x, map.WorldCenter.y, -10f);
 
             foreach (var l in FindObjectsByType<AudioListener>(FindObjectsSortMode.None)) l.enabled = false;
             var listener = new GameObject("AudioListener").AddComponent<AudioListener>();
@@ -86,120 +89,89 @@ namespace BlackZone
             new GameObject("Effects").AddComponent<Effects>().Rig = rig;
             new GameObject("Audio").AddComponent<AudioFeedback>();
 
-            // --- rules
-            mode = gameObject.AddComponent<TeamDeathmatchMode>();
-            mode.ScoreToWin = scoreToWin;
-            mode.Duration = matchMinutes * 60f;
-            mode.RespawnDelay = respawnSeconds;
-            mode.Setup(map);
+            director = gameObject.AddComponent<MissionDirector>();
+            director.SuspectCount = suspects;
+            director.HostageCount = hostages;
+            director.CivilianCount = civilians;
+            director.Setup(map, nav);
+            director.MissionEnded += OnMissionEnded;
 
-            // --- soldiers
             input = gameObject.AddComponent<PlayerInputSource>();
             input.Cam = cam;
 
-            List<Vector2> spawnA = map.SpawnPoints(Team.Vanguard);
-            List<Vector2> spawnB = map.SpawnPoints(Team.IronCrest);
+            menus = Menus.Create();
+            menus.DeployRequested += Deploy;
+            menus.RetryRequested += () => { pendingRetry = lastLoadout; Reload(); };
+            menus.MenuRequested += () => { pendingRetry = null; Reload(); };
 
-            player = SpawnSoldier(Team.Vanguard, playerCallsign, true, WeaponCatalog.All[0], nav, spawnA[0], 0f);
+            if (pendingRetry != null)
+            {
+                Loadout l = pendingRetry;
+                pendingRetry = null;
+                menus.QuickDeploy(l);
+            }
+        }
+
+        static void Reload()
+        {
+            Soldier.SimulationEnabled = false;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        void Deploy(Loadout loadout, List<OperatorDefinition> squad)
+        {
+            lastLoadout = loadout;
+            player = director.Begin(loadout, squad);
             player.Input = input;
-            for (int i = 0; i < AllyNames.Length; i++)
-                SpawnSoldier(Team.Vanguard, AllyNames[i], false, RandomBotWeapon(), nav, spawnA[(i + 1) % spawnA.Count], allySkill);
-            for (int i = 0; i < EnemyNames.Length; i++)
-                SpawnSoldier(Team.IronCrest, EnemyNames[i], false, RandomBotWeapon(), nav, spawnB[i % spawnB.Count],
-                             Random.Range(enemySkillMin, enemySkillMax));
 
-            foreach (Soldier s in Soldier.All) SoldierView.Create(s, player.Team);
-
-            // --- UI
-            hud = HUD.Create(mode, input, cam);
+            hud = MissionHUD.Create(director, input, cam);
             input.MoveStick = hud.MoveStick;
             input.AimStick = hud.AimStick;
             SetTouchControls(Application.isMobilePlatform);
-
             input.ToggleTouchControls += () => SetTouchControls(!touchControls);
-            input.WeaponHotkey += i => player.EquipWeapon(WeaponCatalog.All[i]);
-            hud.DeployRequested += weapon =>
-            {
-                player.EquipWeapon(weapon);
-                hud.ShowLobby(false);
-                mode.Begin();
-                rig.Snap();
-            };
-            hud.RestartRequested += () =>
-            {
-                hud.HideResults();
-                hud.ShowLobby(true);
-            };
+            input.ToggleSquadOrder += () =>
+                OfficerAI.SetOrder(OfficerAI.SquadOrder == OfficerAI.Order.Follow ? OfficerAI.Order.Hold : OfficerAI.Order.Follow);
 
             rig.Target = player;
             fog.Viewer = player;
             rig.Snap();
-            hud.ShowLobby(true);
         }
 
         void SetTouchControls(bool on)
         {
             touchControls = on;
             input.TouchControls = on;
-            hud.SetTouchControls(on);
+            if (hud != null) hud.SetTouchControls(on);
         }
 
-        Soldier SpawnSoldier(Team team, string callsign, bool local, WeaponStats weapon, GridNavigator nav, Vector2 pos, float skill)
+        void OnMissionEnded()
         {
-            var go = new GameObject(callsign);
-            go.transform.position = pos;
-            var s = go.AddComponent<Soldier>();
-            s.Init(team, callsign, local, weapon);
-            s.Respawn(pos, map.WorldCenter - pos);
-            if (!local)
-            {
-                var brain = go.AddComponent<BotBrain>();
-                brain.Navigator = nav;
-                brain.Skill = skill;
-                s.Input = brain;
-            }
-            return s;
-        }
-
-        static WeaponStats RandomBotWeapon()
-        {
-            // Weighted toward rifles; pistol is a sidearm only.
-            float r = Random.value;
-            if (r < 0.34f) return WeaponCatalog.Get(WeaponClass.AssaultRifle);
-            if (r < 0.56f) return WeaponCatalog.Get(WeaponClass.SMG);
-            if (r < 0.72f) return WeaponCatalog.Get(WeaponClass.Shotgun);
-            if (r < 0.86f) return WeaponCatalog.Get(WeaponClass.LMG);
-            return WeaponCatalog.Get(WeaponClass.Sniper);
+            if (hud != null) hud.gameObject.SetActive(false);
+            menus.ShowReport(director.Result);
         }
 
         void Update()
         {
             if (player == null) return;
 
-            // Spectate a living squadmate while dead (after a short beat on your own corpse).
+            // While dead, watch a living squadmate.
             Soldier view = player;
             if (!player.IsAlive && Time.time - player.DeathTime > 1.2f)
             {
-                if (spectating == null || !spectating.IsAlive) spectating = NearestLivingAlly();
+                if (spectating == null || !spectating.IsAlive) spectating = NearestLivingOfficer();
                 if (spectating != null) view = spectating;
             }
-            else if (player.IsAlive)
-            {
-                spectating = null;
-            }
-
             if (rig.Target != view) rig.Target = view;
             fog.Viewer = view;
-            hud.Spectating = view;
         }
 
-        Soldier NearestLivingAlly()
+        Soldier NearestLivingOfficer()
         {
             Soldier best = null;
             float bestD = float.MaxValue;
-            foreach (Soldier s in Soldier.All)
+            foreach (Soldier s in director.Officers)
             {
-                if (s == player || !s.IsAlive || s.Team != player.Team) continue;
+                if (s == player || !s.IsAlive) continue;
                 float d = (s.Position - player.Position).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = s; }
             }

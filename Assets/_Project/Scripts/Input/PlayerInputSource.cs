@@ -9,8 +9,9 @@ namespace BlackZone
 {
     /// <summary>
     /// Local human input → <see cref="SoldierCommand"/>.
-    /// Touch: left stick moves (a light push sneaks silently), right stick aims and fires once pushed
-    /// past <see cref="FireThreshold"/>. Desktop: WASD + mouse (testing and future PC build).
+    /// Touch: left stick moves (light push = silent), right stick aims and fires past
+    /// <see cref="FireThreshold"/>, buttons for shout / use (hold) / reload / tactical / swap.
+    /// Desktop: WASD + mouse, F shout, E use, R reload, G tactical, Q swap, C squad order.
     /// </summary>
     public sealed class PlayerInputSource : MonoBehaviour, ISoldierInput
     {
@@ -21,22 +22,25 @@ namespace BlackZone
         public Camera Cam { get; set; }
         /// <summary>When true the on-screen sticks are used and the mouse does not aim.</summary>
         public bool TouchControls { get; set; }
+        /// <summary>Held state of the on-screen USE button.</summary>
+        public bool UseButtonHeld { get; set; }
 
-        /// <summary>Prototype-only weapon hotkeys 1-6 (index into <see cref="WeaponCatalog.All"/>).</summary>
-        public event Action<int> WeaponHotkey;
         public event Action ToggleTouchControls;
+        public event Action ToggleSquadOrder;
 
-        bool reloadQueued, grenadeQueued, semiPulse;
+        bool reloadQueued, grenadeQueued, shoutQueued, swapQueued, semiPulse;
 
         public void QueueReload() => reloadQueued = true;
         public void QueueGrenade() => grenadeQueued = true;
+        public void QueueShout() => shoutQueued = true;
+        public void QueueSwap() => swapQueued = true;
 
         public SoldierCommand GetCommand(Soldier s)
         {
             var c = new SoldierCommand();
-            Vector2 move = MoveStick != null ? MoveStick.Value : Vector2.zero;
+            Vector2 move = MoveStick != null && TouchControls ? MoveStick.Value : Vector2.zero;
             Vector2 aim = Vector2.zero;
-            bool fire = false;
+            bool fire = false, use = UseButtonHeld;
             float grenadeDistance = 6f;
 
             if (TouchControls && AimStick != null && AimStick.IsActive && AimStick.Magnitude > 0.08f)
@@ -44,8 +48,7 @@ namespace BlackZone
                 aim = AimStick.Value;
                 fire = AimStick.Magnitude >= FireThreshold;
                 grenadeDistance = Mathf.Lerp(3f, 10f, AimStick.Magnitude);
-                // Semi-auto weapons need the trigger released between shots; on a stick that would
-                // mean wiggling the thumb, so pulse the trigger instead (fires at the weapon's max rate).
+                // Semi-auto on a stick: pulse the trigger so holding fires at the weapon's max rate.
                 if (fire && !s.Weapon.Stats.automatic)
                 {
                     semiPulse = !semiPulse;
@@ -53,41 +56,37 @@ namespace BlackZone
                 }
             }
 
-            ReadDesktop(s, ref move, ref aim, ref fire, ref grenadeDistance);
+            ReadDesktop(s, ref move, ref aim, ref fire, ref use, ref grenadeDistance);
 
             c.Move = Vector2.ClampMagnitude(move, 1f);
             c.Aim = aim;
             c.Fire = fire;
+            c.Use = use;
             c.Reload = reloadQueued;
             c.ThrowGrenade = grenadeQueued;
+            c.Shout = shoutQueued;
+            c.Swap = swapQueued;
             c.GrenadeDistance = grenadeDistance;
-            reloadQueued = grenadeQueued = false;
+            reloadQueued = grenadeQueued = shoutQueued = swapQueued = false;
             return c;
         }
 
         void Update()
         {
-            // Hotkeys that must work even while dead / in menus.
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
             if (kb == null) return;
             if (kb.f1Key.wasPressedThisFrame) ToggleTouchControls?.Invoke();
-            if (kb.digit1Key.wasPressedThisFrame) WeaponHotkey?.Invoke(0);
-            if (kb.digit2Key.wasPressedThisFrame) WeaponHotkey?.Invoke(1);
-            if (kb.digit3Key.wasPressedThisFrame) WeaponHotkey?.Invoke(2);
-            if (kb.digit4Key.wasPressedThisFrame) WeaponHotkey?.Invoke(3);
-            if (kb.digit5Key.wasPressedThisFrame) WeaponHotkey?.Invoke(4);
-            if (kb.digit6Key.wasPressedThisFrame) WeaponHotkey?.Invoke(5);
+            if (kb.cKey.wasPressedThisFrame) ToggleSquadOrder?.Invoke();
 #elif ENABLE_LEGACY_INPUT_MANAGER
             if (Input.GetKeyDown(KeyCode.F1)) ToggleTouchControls?.Invoke();
-            for (int i = 0; i < 6; i++)
-                if (Input.GetKeyDown(KeyCode.Alpha1 + i)) WeaponHotkey?.Invoke(i);
+            if (Input.GetKeyDown(KeyCode.C)) ToggleSquadOrder?.Invoke();
 #endif
         }
 
-        void ReadDesktop(Soldier s, ref Vector2 move, ref Vector2 aim, ref bool fire, ref float grenadeDistance)
+        void ReadDesktop(Soldier s, ref Vector2 move, ref Vector2 aim, ref bool fire, ref bool use, ref float grenadeDistance)
         {
-            bool w, a, sKey, d, sneak, reload, grenade, lmb;
+            bool w, a, sKey, d, sneak, reload, grenade, shout, swap, useKey, lmb;
             Vector2 mousePos;
             bool hasMouse;
 #if ENABLE_INPUT_SYSTEM
@@ -100,6 +99,9 @@ namespace BlackZone
             sneak = kb != null && kb.leftShiftKey.isPressed;
             reload = kb != null && kb.rKey.wasPressedThisFrame;
             grenade = kb != null && kb.gKey.wasPressedThisFrame;
+            shout = kb != null && kb.fKey.wasPressedThisFrame;
+            swap = kb != null && kb.qKey.wasPressedThisFrame;
+            useKey = kb != null && kb.eKey.isPressed;
             hasMouse = mouse != null;
             mousePos = hasMouse ? mouse.position.ReadValue() : Vector2.zero;
             lmb = hasMouse && mouse.leftButton.isPressed;
@@ -111,6 +113,9 @@ namespace BlackZone
             sneak = Input.GetKey(KeyCode.LeftShift);
             reload = Input.GetKeyDown(KeyCode.R);
             grenade = Input.GetKeyDown(KeyCode.G);
+            shout = Input.GetKeyDown(KeyCode.F);
+            swap = Input.GetKeyDown(KeyCode.Q);
+            useKey = Input.GetKey(KeyCode.E);
             hasMouse = Input.mousePresent;
             mousePos = Input.mousePosition;
             lmb = Input.GetMouseButton(0);
@@ -121,6 +126,9 @@ namespace BlackZone
             if (k != Vector2.zero) move = k.normalized * (sneak ? 0.5f : 1f);
             if (reload) reloadQueued = true;
             if (grenade) grenadeQueued = true;
+            if (shout) shoutQueued = true;
+            if (swap) swapQueued = true;
+            use |= useKey;
 
             if (!TouchControls && hasMouse && Cam != null && aim == Vector2.zero)
             {

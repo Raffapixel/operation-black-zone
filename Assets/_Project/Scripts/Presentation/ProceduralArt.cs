@@ -18,16 +18,17 @@ namespace BlackZone
         public static Sprite MuzzleFlash { get; private set; }
         public static Sprite Canopy { get; private set; }
 
-        static readonly Dictionary<Team, Sprite> bodies = new Dictionary<Team, Sprite>();
+        static readonly Dictionary<string, Sprite> bodies = new Dictionary<string, Sprite>();
         static readonly Dictionary<WeaponClass, Sprite> weapons = new Dictionary<WeaponClass, Sprite>();
         static bool initialized;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { initialized = false; bodies.Clear(); weapons.Clear(); }
 
-        public static readonly Color VanguardAccent = new Color32(96, 150, 186, 255);
-        public static readonly Color IronCrestAccent = new Color32(186, 84, 62, 255);
-        public static Color Accent(Team t) => t == Team.Vanguard ? VanguardAccent : IronCrestAccent;
+        public static readonly Color PoliceColor = new Color32(96, 150, 210, 255);
+        public static readonly Color SuspectColor = new Color32(206, 74, 58, 255);
+        public static readonly Color CivilianColor = new Color32(222, 186, 80, 255);
+        public static Color TeamColor(Team t) => t == Team.Police ? PoliceColor : t == Team.Suspects ? SuspectColor : CivilianColor;
 
         public static void Init()
         {
@@ -208,41 +209,62 @@ namespace BlackZone
 
         // ------------------------------------------------------------------ soldiers & weapons
 
-        /// <summary>Top-down soldier facing +X. 64 px = 1 m.</summary>
-        public static Sprite SoldierBody(Team team)
+        /// <summary>Top-down person facing +X, drawn from an <see cref="Appearance"/>. 64 px = 1 m.</summary>
+        public static Sprite SoldierBody(Appearance a)
         {
-            if (bodies.TryGetValue(team, out var s)) return s;
+            string key = a.Key;
+            if (bodies.TryGetValue(key, out var s)) return s;
 
-            Color uniform, vest, helmet, pack, gloves;
-            if (team == Team.Vanguard)
+            Color uniform = a.Uniform, vest = a.Vest, head = a.Head, pack = a.Pack, gloves = a.Gloves, accent = a.Accent, skin = a.Skin;
+            var cv = new PixelCanvas(64, 64);
+            cv.Ellipse(34, 30, 22, 24, C(0, 0, 0, 80));                       // drop shadow
+            if (a.HasPack)
             {
-                uniform = C(92, 98, 70); vest = C(126, 116, 84); helmet = C(86, 92, 66); pack = C(70, 74, 54); gloves = C(60, 56, 46);
+                cv.FillRect(11, 22, 22, 42, pack);                            // backpack
+                cv.FillRect(13, 24, 20, 40, Color.Lerp(pack, Color.black, 0.2f));
+            }
+            cv.Ellipse(30, 32, 12, 21, uniform);                              // shoulders / torso
+            Color sleeve = a.HasVest ? uniform : Color.Lerp(uniform, Color.black, 0.08f);
+            cv.Ellipse(44, 24, 8, 4.5f, sleeve);                              // support arm
+            cv.Ellipse(42, 38, 8, 4.5f, sleeve);                              // trigger arm
+            cv.Ellipse(51, 27, 3.2f, 3.2f, gloves);                           // hands
+            cv.Ellipse(48, 35, 3.2f, 3.2f, gloves);
+            if (a.HasVest)
+            {
+                cv.Ellipse(33, 32, 9, 15, vest);                              // plate carrier
+                cv.FillRect(38, 24, 42, 29, Color.Lerp(vest, Color.black, 0.25f));
+                cv.FillRect(38, 35, 42, 40, Color.Lerp(vest, Color.black, 0.25f));
             }
             else
             {
-                uniform = C(66, 68, 74); vest = C(42, 44, 48); helmet = C(56, 58, 64); pack = C(38, 40, 44); gloves = C(30, 30, 32);
+                cv.Ellipse(33, 32, 7, 13, Color.Lerp(uniform, Color.white, 0.06f)); // shirt fold
             }
-            Color accent = Accent(team);
+            cv.FillRect(26, 50, 33, 53, accent);                              // shoulder patch
 
-            var cv = new PixelCanvas(64, 64);
-            cv.Ellipse(34, 30, 22, 24, C(0, 0, 0, 80));          // drop shadow
-            cv.FillRect(11, 22, 22, 42, pack);                        // backpack
-            cv.FillRect(13, 24, 20, 40, Color.Lerp(pack, Color.black, 0.2f));
-            cv.Ellipse(30, 32, 12, 21, uniform);                  // shoulders / torso
-            cv.Ellipse(44, 24, 8, 4.5f, uniform);                 // support arm
-            cv.Ellipse(42, 38, 8, 4.5f, uniform);                 // trigger arm
-            cv.Ellipse(51, 27, 3.2f, 3.2f, gloves);               // hands
-            cv.Ellipse(48, 35, 3.2f, 3.2f, gloves);
-            cv.Ellipse(33, 32, 9, 15, vest);                      // plate carrier
-            cv.FillRect(38, 24, 42, 29, Color.Lerp(vest, Color.black, 0.25f)); // pouches
-            cv.FillRect(38, 35, 42, 40, Color.Lerp(vest, Color.black, 0.25f));
-            cv.FillRect(26, 50, 33, 53, accent);                      // shoulder flash (faction)
-            cv.Ellipse(31, 32, 10, 10, helmet);                   // helmet
-            cv.Ellipse(29, 34, 6, 6, Color.Lerp(helmet, Color.white, 0.18f));
-            cv.FillRect(22, 31, 26, 33, Color.Lerp(helmet, Color.black, 0.3f)); // helmet strap / NVG mount
+            switch (a.HeadStyle)
+            {
+                case HeadStyle.Helmet:
+                    cv.Ellipse(31, 32, 10, 10, head);
+                    cv.Ellipse(29, 34, 6, 6, Color.Lerp(head, Color.white, 0.18f));
+                    cv.FillRect(22, 31, 26, 33, Color.Lerp(head, Color.black, 0.3f)); // NVG mount
+                    break;
+                case HeadStyle.Cap:
+                    cv.Ellipse(31, 32, 9, 9, head);
+                    cv.Ellipse(40, 32, 4, 7, Color.Lerp(head, Color.black, 0.25f));   // brim
+                    cv.Ellipse(29, 34, 4, 4, Color.Lerp(head, Color.white, 0.15f));
+                    break;
+                case HeadStyle.Balaclava:
+                    cv.Ellipse(31, 32, 8.5f, 8.5f, head);
+                    cv.FillRect(37, 29, 39, 35, skin);                              // eye slit
+                    break;
+                default: // hair
+                    cv.Ellipse(32, 32, 8.5f, 8.5f, skin);
+                    cv.Ellipse(29, 32, 7.5f, 8f, head);
+                    break;
+            }
 
             s = cv.ToSprite(64, new Vector2(0.5f, 0.5f));
-            bodies[team] = s;
+            bodies[key] = s;
             return s;
         }
 
@@ -275,6 +297,9 @@ namespace BlackZone
                     cv.FillRect(0, 5.5f, 9, 10.5f, poly); cv.FillRect(9, 4.5f, 32, 11.5f, metal); cv.FillRect(32, 6.8f, 46, 9.2f, dark);
                     cv.FillRect(14, 0, 24, 4.5f, C(70, 66, 50)); cv.FillRect(38, 3, 40, 13, dark);
                     break;
+                case WeaponClass.Taser:
+                    cv.FillRect(0, 6, 12, 10, C(200, 170, 40)); cv.FillRect(2, 2, 6, 6, dark); cv.FillRect(12, 6.5f, 15, 9.5f, dark);
+                    break;
                 default: // pistol
                     cv.FillRect(0, 6, 16, 10, metal); cv.FillRect(2, 2, 6, 6, dark);
                     break;
@@ -292,6 +317,7 @@ namespace BlackZone
                 case WeaponClass.Sniper: return 58f / 64f;
                 case WeaponClass.LMG: return 46f / 64f;
                 case WeaponClass.Pistol: return 16f / 64f;
+                case WeaponClass.Taser: return 15f / 64f;
                 default: return 42f / 64f;
             }
         }
@@ -345,11 +371,6 @@ namespace BlackZone
                         float n = Mathf.PerlinNoise(pxX * 0.08f, py * 0.08f) * 0.06f + Hash(pxX, py) * 0.03f;
                         col = concrete * (0.94f + n);
                         if (u < 0.05f || v < 0.05f) col *= 0.86f; // tile seams
-                        if (ch == 'A' || ch == 'B')
-                        {
-                            Color acc = Accent(ch == 'A' ? Team.Vanguard : Team.IronCrest);
-                            col = Color.Lerp(col, acc, (u < 0.12f || u > 0.88f || v < 0.12f || v > 0.88f) ? 0.45f : 0.12f);
-                        }
                     }
                     else
                     {
@@ -401,6 +422,18 @@ namespace BlackZone
                             else if (Mathf.Repeat(v * 4f, 1f) < 0.08f) col *= 0.85f; // planks
                         }
                         else col *= 0.55f; // shadow ring
+                    }
+                    else if (ch == 'b')
+                    {
+                        // bed / sofa: fabric with a pillow band toward the wall
+                        Color fabric = C(78, 88, 104), pillow = C(196, 194, 186);
+                        if (u > 0.05f && u < 0.95f && v > 0.05f && v < 0.95f)
+                        {
+                            col = fabric * (0.9f + Mathf.PerlinNoise(pxX * 0.3f, py * 0.3f) * 0.15f);
+                            if (v > 0.78f) col = pillow;
+                            if (u < 0.1f || u > 0.9f) col *= 0.8f;
+                        }
+                        else col *= 0.55f;
                     }
                     else if (ch == 's')
                     {
